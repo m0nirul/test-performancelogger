@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "test-performancelogger"
+version = "0.1.0"
+description = "A Python tool to log and analyze performance metrics during test execution."
+readme = "README.md"
+requires-python = ">=3.7"
+license = { text = "MIT License" }
+
+dependencies = [
+    "pytest>=7.0",
+    "psutil>=5.9.0",
+]
+
+[project.urls]
+"Homepage" = "https://github.com/your-org/test-performancelogger"
+"Bug Tracker" = "https://github.com/your-org/test-performancelogger/issues"
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.setuptools.entry-points."pytest11"]
+performancelogger = "test_performancelogger"
