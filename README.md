@@ -4,4 +4,4 @@ A Python tool to log and analyze performance metrics during test execution.
 
 ## Updates
 
-Commit 5
+Commit 6
