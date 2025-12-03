@@ -1,73 +1,46 @@
+"""Core module for performance metric tracking within the logger."""
+
 import time
-import os
-import sys
+import resource
+from typing import Dict, Any, Optional
 
-# Attempt to import psutil for memory monitoring.
-# If not available, memory-related functions will return 0.0 and log a warning.
-try:
-    import psutil
-except ImportError:
-    psutil = None
-    # Log to stderr directly, as a logger might not be fully configured yet
-    print(
-        "WARNING: 'psutil' library not found. Memory usage monitoring will be unavailable.",
-        file=sys.stderr
-    )
 
-def measure_execution_time(func):
-    """
-    Decorator to measure the execution time of a function.
-    The decorated function will return its original result along with the execution time in seconds.
-    """
-    def wrapper(*args, **kwargs):
-        start_time = time.perf_counter()
-        result = func(*args, **kwargs)
-        end_time = time.perf_counter()
-        return result, end_time - start_time
-    return wrapper
+class PerformanceMetrics:
+    """Manages the collection and storage of performance metrics for a test.
 
-def get_current_process_memory_usage() -> float:
+    Attributes:
+        start_time (float): The timestamp when the metric collection started.
+        end_time (Optional[float]): The timestamp when the metric collection ended.
+        peak_memory (Optional[int]): The peak memory usage in kilobytes.
+        duration (Optional[float]): The calculated execution duration in seconds.
     """
-    Returns the current resident set size (RSS) memory usage of the current process in megabytes (MB).
-    Returns 0.0 if 'psutil' is not available or if an error occurs during measurement.
-    """
-    if psutil is None:
-        return 0.0
-    try:
-        process = psutil.Process(os.getpid())
-        # Return RSS memory in MB
-        return process.memory_info().rss / (1024 * 1024)
-    except (psutil.NoSuchProcess, psutil.AccessDenied, AttributeError) as e:
-        # Handle cases where the process might have exited, or permissions issues.
-        # Log to stderr for immediate feedback.
-        print(
-            f"ERROR: Failed to get current memory usage for PID {os.getpid()}: {e}",
-            file=sys.stderr
-        )
-        return 0.0
 
-def get_peak_memory_usage_for_process(pid: int = None) -> float:
-    """
-    Attempts to get the current RSS memory usage for a given process ID (or current process).
-    Note: True peak memory usage over a period usually requires continuous sampling.
-    This function provides the current RSS, which can serve as a snapshot.
-    Returns 0.0 if 'psutil' is not available, process not found, or an error occurs.
-    """
-    if psutil is None:
-        return 0.0
+    def __init__(self) -> None:
+        """Initializes the PerformanceMetrics instance, setting the start time.
+        """
+        self.start_time: float = time.perf_counter()
+        self.end_time: Optional[float] = None
+        self.peak_memory: Optional[int] = None
+        self.duration: Optional[float] = None
 
-    target_pid = pid if pid is not None else os.getpid()
-    try:
-        process = psutil.Process(target_pid)
-        # Return RSS memory in MB. This is a snapshot, not peak over time.
-        # Future work might involve tracking peak. For now, this makes the function robust.
-        return process.memory_info().rss / (1024 * 1024)
-    except psutil.NoSuchProcess:
-        print(f"WARNING: Process with PID {target_pid} not found for memory measurement.", file=sys.stderr)
-        return 0.0
-    except (psutil.AccessDenied, AttributeError) as e:
-        print(
-            f"ERROR: Failed to get peak memory usage for PID {target_pid}: {e}",
-            file=sys.stderr
-        )
-        return 0.0
+    def update_metrics(self) -> None:
+        """Updates the metrics by recording the end time, calculating duration,
+        and capturing peak memory usage.
+        """
+        self.end_time = time.perf_counter()
+        self.duration = self.end_time - self.start_time
+        # resource.getrusage returns peak memory in kilobytes on Unix-like systems
+        self.peak_memory = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Converts the collected metrics into a dictionary format.
+
+        Returns:
+            Dict[str, Any]: A dictionary containing the performance metrics.
+        """
+        return {
+            "start_time": self.start_time,
+            "end_time": self.end_time,
+            "duration": self.duration,
+            "peak_memory_kb": self.peak_memory,
+        }
